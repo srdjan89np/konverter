@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Konverter fajlova — slike, video, dokumenta</title>
+<meta name="description" content="Besplatan konverter slika, videa, zvuka i dokumenata. Sve radi u pregledaču — fajlovi se ne šalju nigde.">
+<style>
+  :root {
+    --bg: #f5f6f8; --kartica: #fff; --tekst: #1d2330; --siva: #6b7280; --linija: #e3e6eb;
+    --akcent: #2563eb; --akcent2: #1d4ed8; --ok: #15803d; --greska: #b91c1c; --senka: 0 1px 3px rgba(0,0,0,.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1218; --kartica: #181c25; --tekst: #e6e8ee; --siva: #9aa1ad; --linija: #2a303c;
+            --akcent: #3b82f6; --akcent2: #60a5fa; --ok: #4ade80; --greska: #f87171; --senka: none; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--tekst); line-height: 1.45; }
+  main { max-width: 760px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 1.6rem; margin: 8px 0 4px; }
+  .podnaslov { color: var(--siva); margin: 0 0 20px; }
+  .kartica { background: var(--kartica); border: 1px solid var(--linija); border-radius: 12px;
+             padding: 16px; margin-bottom: 16px; box-shadow: var(--senka); }
+  #zona { border: 2px dashed var(--linija); border-radius: 12px; padding: 32px 16px; text-align: center;
+          cursor: pointer; transition: .15s; }
+  #zona.preko, #zona:hover { border-color: var(--akcent); background: color-mix(in srgb, var(--akcent) 6%, transparent); }
+  #zona strong { display: block; font-size: 1.1rem; margin-bottom: 4px; }
+  #zona span { color: var(--siva); font-size: .9rem; }
+  ul.fajlovi { list-style: none; padding: 0; margin: 12px 0 0; }
+  ul.fajlovi li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--linija); }
+  ul.fajlovi li:first-child { border-top: 0; }
+  .tag { font-size: .72rem; padding: 2px 8px; border-radius: 99px; background: var(--linija); color: var(--siva);
+         text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; }
+  .ime { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vel { color: var(--siva); font-size: .85rem; white-space: nowrap; }
+  .x { border: 0; background: none; color: var(--siva); font-size: 1.2rem; cursor: pointer; padding: 0 4px; }
+  .red { display: grid; grid-template-columns: 140px 1fr; gap: 10px; align-items: center; margin: 10px 0; }
+  @media (max-width: 480px) { .red { grid-template-columns: 1fr; gap: 4px; } }
+  label.lbl { font-weight: 600; font-size: .92rem; }
+  select, input[type=number] { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--linija);
+         background: var(--kartica); color: var(--tekst); width: 100%; max-width: 220px; }
+  input[type=range] { width: 100%; max-width: 320px; accent-color: var(--akcent); }
+  .napomena { color: var(--siva); font-size: .85rem; }
+  button.glavno { width: 100%; padding: 14px; font: inherit; font-weight: 700; font-size: 1.05rem; border: 0;
+         border-radius: 10px; background: var(--akcent); color: #fff; cursor: pointer; }
+  button.glavno:hover { background: var(--akcent2); }
+  button.glavno:disabled { opacity: .5; cursor: default; }
+  button.sporedno { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--linija);
+         background: var(--kartica); color: var(--tekst); cursor: pointer; }
+  .traka { height: 8px; background: var(--linija); border-radius: 99px; overflow: hidden; margin: 12px 0 6px; }
+  .traka div { height: 100%; width: 0; background: var(--akcent); transition: width .2s; }
+  #status { font-size: .9rem; color: var(--siva); min-height: 1.4em; }
+  ul.rezultati { list-style: none; padding: 0; margin: 8px 0 0; }
+  ul.rezultati li { padding: 8px 0; border-top: 1px solid var(--linija); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  ul.rezultati li:first-child { border-top: 0; }
+  ul.rezultati a { color: var(--akcent); font-weight: 600; word-break: break-all; }
+  .ok { color: var(--ok); } .greska { color: var(--greska); }
+  details { margin-top: 8px; } summary { cursor: pointer; font-weight: 600; }
+  table.formati { width: 100%; border-collapse: collapse; font-size: .88rem; margin-top: 8px; }
+  table.formati td { padding: 6px 4px; border-top: 1px solid var(--linija); vertical-align: top; }
+  table.formati td:first-child { font-weight: 600; white-space: nowrap; padding-right: 12px; }
+  footer { text-align: center; color: var(--siva); font-size: .85rem; margin-top: 24px; }
+  .skriveno { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Konverter fajlova</h1>
+  <p class="podnaslov">Slike, video, zvuk i dokumenta. Sve se radi u tvom pregledaču, a fajlovi se ne šalju ni na jedan server.</p>
+
+  <section class="kartica">
+    <div id="zona" tabindex="0" role="button">
+      <strong>Prevuci fajlove ovde ili klikni da izabereš</strong>
+      <span>JPG, PNG, WebP, HEIC · MP4, MKV, MOV, MP3, WAV · PDF, DOCX, XLSX, CSV, TXT, MD…</span>
+    </div>
+    <input type="file" id="ulaz" multiple class="skriveno">
+    <ul class="fajlovi" id="lista"></ul>
+    <div id="akcijeListe" class="skriveno" style="margin-top:10px"><button class="sporedno" id="ocisti">Očisti listu</button></div>
+  </section>
+
+  <section class="kartica" id="podesavanja">
+    <div class="red">
+      <label class="lbl" for="format">Pretvori u</label>
+      <div><select id="format" disabled><option>— dodaj fajlove —</option></select>
+        <div class="napomena" id="formatNapomena"></div></div>
+    </div>
+    <div class="red" id="redSpoji" style="display:none">
+      <span class="lbl">PDF</span>
+      <label><input type="checkbox" id="spoji"> Spoji sve slike u jedan PDF</label>
+    </div>
+    <div class="red">
+      <label class="lbl" for="kvalitet">Kvalitet: <span id="kvalitetBr">85</span></label>
+      <input type="range" id="kvalitet" min="10" max="100" value="85">
+    </div>
+    <div class="red">
+      <label class="lbl" for="sirina">Maks. širina (px)</label>
+      <div><input type="number" id="sirina" min="16" step="1" placeholder="originalna">
+        <div class="napomena">Za slike, video i GIF. Ako ostaviš prazno, zadržava se originalna veličina.</div></div>
+    </div>
+    <button class="glavno" id="kreni" disabled>Konvertuj</button>
+    <div class="traka"><div id="traka"></div></div>
+    <div id="status"></div>
+  </section>
+
+  <section class="kartica skriveno" id="karticaRez">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <strong>Rezultati</strong>
+      <button class="sporedno skriveno" id="zip">Preuzmi sve (ZIP)</button>
+    </div>
+    <ul class="rezultati" id="rezultati"></ul>
+  </section>
+
+  <section class="kartica">
+    <details>
+      <summary>Podržani formati</summary>
+      <table class="formati">
+        <tr><td>Slike</td><td>jpg, png, webp, gif, bmp, avif, svg, heic → jpg, png, webp, bmp, ico, pdf</td></tr>
+        <tr><td>Video</td><td>mp4, mkv, mov, avi, webm, 3gp, flv, wmv → mp4, webm, mkv, mov, avi, gif, mp3, wav, ogg, m4a, flac</td></tr>
+        <tr><td>Zvuk</td><td>mp3, wav, ogg, flac, m4a, aac, opus, wma → mp3, wav, ogg, m4a, flac, opus</td></tr>
+        <tr><td>PDF</td><td>→ png, jpg (svaka stranica posebno), txt</td></tr>
+        <tr><td>Word</td><td>docx → pdf, html, txt</td></tr>
+        <tr><td>Tekst</td><td>txt, md, html → pdf, html, txt</td></tr>
+        <tr><td>Tabele</td><td>xlsx, xls, ods, csv → xlsx, ods, csv, html, pdf</td></tr>
+      </table>
+      <p class="napomena">Kod prve konverzije videa ili zvuka preuzima se FFmpeg (oko 30 MB). Posle toga ga pregledač čuva. Konverzija videa je sporija nego u desktop programu, pa su najbolji fajlovi do nekoliko stotina MB.</p>
+    </details>
+  </section>
+
+  <footer>Konverter fajlova · radi bez servera · <a href="#" id="naVrh" style="color:inherit">na vrh</a></footer>
+</main>
+
+<script>
+"use strict";
+
+// ---------------------------------------------------------------------------
+// Biblioteke (učitavaju se tek kad zatrebaju)
+// ---------------------------------------------------------------------------
+const CDN = {
+  jspdf:     "https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js",
+  pdfjs:     "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js",
+  pdfWorker: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js",
+  mammoth:   "https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js",
+  marked:    "https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js",
+  html2pdf:  "https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js",
+  xlsx:      "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js",
+  jszip:     "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js",
+  heic2any:  "https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js",
+  ffCore:    "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.js",
+  ffWasm:    "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.wasm",
+};
+const ucitano = {};
+function ucitaj(url) {
+  if (!ucitano[url]) {
+    ucitano[url] = new Promise((ok, ne) => {
+      const s = document.createElement("script");
+      s.src = url; s.onload = ok;
+      s.onerror = () => { delete ucitano[url]; ne(new Error("Ne mogu da učitam biblioteku. Proveri internet vezu.")); };
+      document.head.appendChild(s);
+    });
+  }
+  return ucitano[url];
+}
+
+// ---------------------------------------------------------------------------
+// Vrste fajlova i mogući izlazi
+// ---------------------------------------------------------------------------
+const VRSTE = {
+  slika:  { ext: ["jpg","jpeg","png","webp","gif","bmp","avif","svg","heic","heif","ico","tif","tiff"],
+            ciljevi: ["jpg","png","webp","bmp","ico","pdf"] },
+  video:  { ext: ["mp4","mkv","mov","avi","webm","3gp","flv","wmv","m4v","mpeg","mpg","ts"],
+            ciljevi: ["mp4","webm","mkv","mov","avi","gif","mp3","wav","ogg","m4a","flac"] },
+  audio:  { ext: ["mp3","wav","ogg","flac","m4a","aac","opus","wma","amr"],
+            ciljevi: ["mp3","wav","ogg","m4a","flac","opus"] },
+  pdf:    { ext: ["pdf"], ciljevi: ["png","jpg","txt"] },
+  word:   { ext: ["docx"], ciljevi: ["pdf","html","txt"] },
+  tekst:  { ext: ["txt","md","markdown","html","htm"], ciljevi: ["pdf","html","txt"] },
+  tabela: { ext: ["xlsx","xls","ods","csv"], ciljevi: ["xlsx","ods","csv","html","pdf"] },
+};
+const NAZIVI = { jpg:"JPG slika", png:"PNG slika", webp:"WebP slika", bmp:"BMP slika", ico:"ICO ikonica",
+  pdf:"PDF dokument", mp4:"MP4 video", webm:"WebM video", mkv:"MKV video", mov:"MOV video", avi:"AVI video",
+  gif:"GIF animacija", mp3:"MP3 zvuk", wav:"WAV zvuk", ogg:"OGG zvuk", m4a:"M4A zvuk", flac:"FLAC zvuk",
+  opus:"Opus zvuk", txt:"Tekst (TXT)", html:"Web stranica (HTML)", xlsx:"Excel (XLSX)", ods:"OpenOffice tabela (ODS)", csv:"CSV tabela" };
+
+const ekst = (ime) => (ime.split(".").pop() || "").toLowerCase();
+const osnova = (ime) => ime.includes(".") ? ime.slice(0, ime.lastIndexOf(".")) : ime;
+function vrsta(f) {
+  const e = ekst(f.name);
+  for (const [v, d] of Object.entries(VRSTE)) if (d.ext.includes(e)) return v;
+  if (f.type.startsWith("image/")) return "slika";
+  if (f.type.startsWith("video/")) return "video";
+  if (f.type.startsWith("audio/")) return "audio";
+  return null;
+}
+function zajednickiCiljevi(fajlovi) {
+  let skup = null;
+  for (const f of fajlovi) {
+    const c = new Set(VRSTE[vrsta(f)].ciljevi);
+    skup = skup ? new Set([...skup].filter(x => c.has(x))) : c;
+  }
+  return skup ? [...skup] : [];
+}
+const velicina = (b) => b < 1024 ? b + " B" : b < 1048576 ? (b/1024).toFixed(0) + " KB" : (b/1048576).toFixed(1) + " MB";
+const escapeHtml = (s) => s.replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+
+// ---------------------------------------------------------------------------
+// SLIKE
+// ---------------------------------------------------------------------------
+async function ucitajSliku(file) {
+  let blob = file;
+  if (["heic","heif"].includes(ekst(file.name))) {
+    await ucitaj(CDN.heic2any);
+    blob = await heic2any({ blob: file, toType: "image/png" });
+    if (Array.isArray(blob)) blob = blob[0];
+  }
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = new Image();
+    img.decoding = "async";
+    img.src = url;
+    await img.decode().catch(() => { throw new Error("Pregledač ne može da otvori ovu sliku."); });
+    return img;
+  } finally { setTimeout(() => URL.revokeObjectURL(url), 5000); }
+}
+
+function naPlatno(img, maxW, belaPozadina) {
+  let w = img.naturalWidth || img.width || 512, h = img.naturalHeight || img.height || 512;
+  if (maxW && w > maxW) { h = Math.round(h * maxW / w); w = maxW; }
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const g = c.getContext("2d");
+  if (belaPozadina) { g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); }
+  g.imageSmoothingQuality = "high";
+  g.drawImage(img, 0, 0, w, h);
+  return c;
+}
+const platnoUBlob = (c, tip, q) => new Promise((ok, ne) =>
+  c.toBlob(b => b ? ok(b) : ne(new Error("Pregledač ne podržava ovaj format.")), tip, q));
+
+function platnoUBmp(c) {
+  const w = c.width, h = c.height, red = Math.ceil(w * 3 / 4) * 4, vel = 54 + red * h;
+  const px = c.getContext("2d").getImageData(0, 0, w, h).data;
+  const buf = new ArrayBuffer(vel), dv = new DataView(buf), u8 = new Uint8Array(buf);
+  u8[0] = 0x42; u8[1] = 0x4D; dv.setUint32(2, vel, true); dv.setUint32(10, 54, true);
+  dv.setUint32(14, 40, true); dv.setInt32(18, w, true); dv.setInt32(22, h, true);
+  dv.setUint16(26, 1, true); dv.setUint16(28, 24, true); dv.setUint32(34, red * h, true);
+  for (let y = 0; y < h; y++) {
+    const izv = (h - 1 - y) * w * 4, odr = 54 + y * red;
+    for (let x = 0; x < w; x++) {
+      u8[odr + x*3] = px[izv + x*4 + 2]; u8[odr + x*3 + 1] = px[izv + x*4 + 1]; u8[odr + x*3 + 2] = px[izv + x*4];
+    }
+  }
+  return new Blob([buf], { type: "image/bmp" });
+}
+
+async function platnoUIco(img) {
+  const strana = Math.min(256, Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement("canvas"); c.width = c.height = strana;
+  const g = c.getContext("2d"), r = Math.min(strana / img.naturalWidth, strana / img.naturalHeight);
+  const w = img.naturalWidth * r, h = img.naturalHeight * r;
+  g.imageSmoothingQuality = "high";
+  g.drawImage(img, (strana - w) / 2, (strana - h) / 2, w, h);
+  const png = new Uint8Array(await (await platnoUBlob(c, "image/png")).arrayBuffer());
+  const zag = new ArrayBuffer(22), dv = new DataView(zag);
+  dv.setUint16(2, 1, true); dv.setUint16(4, 1, true);
+  dv.setUint8(6, strana === 256 ? 0 : strana); dv.setUint8(7, strana === 256 ? 0 : strana);
+  dv.setUint16(10, 1, true); dv.setUint16(12, 32, true);
+  dv.setUint32(14, png.length, true); dv.setUint32(18, 22, true);
+  return new Blob([zag, png], { type: "image/x-icon" });
+}
+
+async function slikeUPdf(fajlovi, maxW, kvalitet, napredak) {
+  await ucitaj(CDN.jspdf);
+  let doc = null;
+  for (let i = 0; i < fajlovi.length; i++) {
+    const c = naPlatno(await ucitajSliku(fajlovi[i]), maxW, true);
+    const w = c.width, h = c.height, orij = w > h ? "l" : "p";
+    if (!doc) doc = new jspdf.jsPDF({ unit: "px", format: [w, h], orientation: orij, hotfixes: ["px_scaling"] });
+    else doc.addPage([w, h], orij);
+    doc.addImage(c.toDataURL("image/jpeg", kvalitet / 100), "JPEG", 0, 0, w, h);
+    napredak && napredak((i + 1) / fajlovi.length);
+  }
+  return doc.output("blob");
+}
+
+async function konvertujSliku(file, cilj, o) {
+  if (cilj === "pdf") return [{ ime: osnova(file.name) + ".pdf", blob: await slikeUPdf([file], o.sirina, o.kvalitet) }];
+  const img = await ucitajSliku(file);
+  let blob;
+  if (cilj === "ico") blob = await platnoUIco(img);
+  else {
+    const c = naPlatno(img, o.sirina, cilj === "jpg" || cilj === "bmp");
+    if (cilj === "bmp") blob = platnoUBmp(c);
+    else blob = await platnoUBlob(c, { jpg: "image/jpeg", png: "image/png", webp: "image/webp" }[cilj], o.kvalitet / 100);
+  }
+  return [{ ime: osnova(file.name) + "." + cilj, blob }];
+}
+
+// ---------------------------------------------------------------------------
+// VIDEO I ZVUK (FFmpeg u WebAssembly, u posebnom worker-u)
+// ---------------------------------------------------------------------------
+const WORKER_KOD = `
+let core = null, log = [];
+self.onmessage = async (e) => {
+  const { id, tip, podaci } = e.data;
+  try {
+    if (tip === "ucitaj") {
+      importScripts(podaci.coreURL);
+      core = await self.createFFmpegCore({
+        mainScriptUrlOrBlob: podaci.coreURL + "#" + btoa(JSON.stringify({ wasmURL: podaci.wasmURL })),
+        locateFile: (p) => p.endsWith(".wasm") ? podaci.wasmURL : p,
+      });
+      core.setLogger((d) => { log.push(d.message); if (log.length > 30) log.shift(); });
+      core.setProgress((d) => self.postMessage({ tip: "napredak", podaci: d }));
+      self.postMessage({ id, ok: true });
+    } else if (tip === "pokreni") {
+      log = [];
+      core.FS.writeFile(podaci.ulazIme, new Uint8Array(podaci.ulaz));
+      core.exec(...podaci.args);
+      const ret = core.ret; core.reset();
+      let izlaz = null;
+      try { izlaz = core.FS.readFile(podaci.izlazIme); } catch (_) {}
+      try { core.FS.unlink(podaci.ulazIme); } catch (_) {}
+      try { core.FS.unlink(podaci.izlazIme); } catch (_) {}
+      if (ret !== 0 || !izlaz || !izlaz.length) throw new Error("FFmpeg nije uspeo: " + log.slice(-3).join(" | "));
+      self.postMessage({ id, ok: true, podaci: izlaz.buffer }, [izlaz.buffer]);
+    }
+  } catch (err) {
+    self.postMessage({ id, ok: false, greska: String((err && err.message) || err) });
+  }
+};`;
+
+let ffWorker = null, ffSpreman = null, ffId = 0, ffNapredak = null;
+const ffCekaju = new Map();
+function ffPoruka(tip, podaci, transfer) {
+  return new Promise((ok, ne) => {
+    const id = ++ffId;
+    ffCekaju.set(id, { ok, ne });
+    ffWorker.postMessage({ id, tip, podaci }, transfer || []);
+  });
+}
+function ffmpegSpreman() {
+  if (!ffSpreman) {
+    ffWorker = new Worker(URL.createObjectURL(new Blob([WORKER_KOD], { type: "text/javascript" })));
+    ffWorker.onmessage = (e) => {
+      const m = e.data;
+      if (m.tip === "napredak") { ffNapredak && ffNapredak(m.podaci); return; }
+      const p = ffCekaju.get(m.id); if (!p) return;
+      ffCekaju.delete(m.id);
+      m.ok ? p.ok(m.podaci) : p.ne(new Error(m.greska));
+    };
+    ffWorker.onerror = (e) => { ffCekaju.forEach(p => p.ne(new Error(e.message || "Greška u FFmpeg-u"))); ffCekaju.clear(); };
+    ffSpreman = ffPoruka("ucitaj", { coreURL: CDN.ffCore, wasmURL: CDN.ffWasm })
+      .catch(err => { ffSpreman = null; ffWorker.terminate(); throw err; });
+  }
+  return ffSpreman;
+}
+
+function ffArgumenti(cilj, o) {
+  const q = o.kvalitet;
+  const crf = Math.round(35 - (q / 100) * 17);              // 100 -> 18, 10 -> ~33
+  const kbps = 96 + Math.round(q / 100 * 224);              // 96–320 kbps
+  const skala = o.sirina ? ["-vf", `scale='min(${o.sirina},iw)':-2`] : [];
+  const audio = {
+    mp3:  ["-c:a", "libmp3lame", "-b:a", kbps + "k"],
+    ogg:  ["-c:a", "libvorbis", "-q:a", String(Math.round(q / 10))],
+    opus: ["-c:a", "libopus", "-b:a", Math.min(kbps, 256) + "k"],
+    m4a:  ["-c:a", "aac", "-b:a", kbps + "k"],
+    flac: ["-c:a", "flac"],
+    wav:  ["-c:a", "pcm_s16le"],
+  };
+  if (audio[cilj]) return ["-vn", ...audio[cilj]];
+  if (cilj === "gif") {
+    const w = o.sirina || 480;
+    return ["-filter_complex", `fps=12,scale='min(${w},iw)':-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse`, "-loop", "0"];
+  }
+  if (cilj === "webm") return [...skala, "-c:v", "libvpx", "-deadline", "realtime", "-cpu-used", "8",
+                               "-crf", String(Math.min(crf + 6, 50)), "-b:v", "2M", "-c:a", "libvorbis"];
+  if (cilj === "avi")  return [...skala, "-c:v", "mpeg4", "-q:v", String(Math.max(2, Math.round(10 - q / 12))),
+                               "-c:a", "libmp3lame", "-b:a", "192k"];
+  return [...skala, "-c:v", "libx264", "-preset", "veryfast", "-crf", String(crf), "-pix_fmt", "yuv420p",
+          "-c:a", "aac", "-b:a", "192k", ...(cilj === "mkv" ? [] : ["-movflags", "+faststart"])];
+}
+
+async function konvertujMedia(file, cilj, o, napredak) {
+  napredak(0, "Učitavam FFmpeg (samo prvi put, oko 30 MB)…");
+  await ffmpegSpreman();
+  napredak(0, "Konvertujem…");
+  const ulazIme = "ulaz." + (ekst(file.name) || "bin"), izlazIme = "izlaz." + cilj;
+  ffNapredak = (d) => { if (d && d.progress >= 0 && d.progress <= 1) napredak(d.progress); };
+  try {
+    const bafer = await file.arrayBuffer();
+    const out = await ffPoruka("pokreni",
+      { ulazIme, izlazIme, ulaz: bafer, args: ["-i", ulazIme, ...ffArgumenti(cilj, o), izlazIme] }, [bafer]);
+    return [{ ime: osnova(file.name) + "." + cilj, blob: new Blob([out]) }];
+  } finally { ffNapredak = null; }
+}
+
+// ---------------------------------------------------------------------------
+// DOKUMENTA
+// ---------------------------------------------------------------------------
+const STIL_DOK = `body{font-family:Georgia,"Times New Roman",serif;font-size:12pt;line-height:1.5;color:#111;max-width:800px;margin:2em auto;padding:0 1em}
+img{max-width:100%}table{border-collapse:collapse}td,th{border:1px solid #999;padding:4px 6px;font-size:10pt}
+pre{white-space:pre-wrap;font-family:Consolas,monospace;font-size:10.5pt}h1,h2,h3{font-family:Arial,sans-serif}`;
+
+function celaStranica(naslov, telo) {
+  return `<!DOCTYPE html>\n<html lang="sr"><head><meta charset="utf-8"><title>${escapeHtml(naslov)}</title>` +
+         `<style>${STIL_DOK}</style></head><body>${telo}</body></html>`;
+}
+function htmlUTekst(html) {
+  const d = new DOMParser().parseFromString(html, "text/html");
+  d.querySelectorAll("br").forEach(b => b.replaceWith("\n"));
+  d.querySelectorAll("p,div,h1,h2,h3,h4,h5,h6,li,tr").forEach(el => el.append("\n"));
+  return (d.body.textContent || "").replace(/\n{3,}/g, "\n\n").trim() + "\n";
+}
+
+async function htmlUPdf(telo, uspravno = true) {
+  await ucitaj(CDN.html2pdf);
+  const okvir = document.createElement("div");
+  okvir.innerHTML = `<style>.pdfsadrzaj{font-family:Georgia,"Times New Roman",serif;font-size:11pt;line-height:1.5;color:#111;background:#fff;width:${uspravno ? 180 : 267}mm}
+    .pdfsadrzaj img{max-width:100%}.pdfsadrzaj table{border-collapse:collapse}.pdfsadrzaj td,.pdfsadrzaj th{border:1px solid #999;padding:3px 5px;font-size:9pt}
+    .pdfsadrzaj pre{white-space:pre-wrap;font-family:Consolas,monospace;font-size:10pt}.pdfsadrzaj h1,.pdfsadrzaj h2,.pdfsadrzaj h3{font-family:Arial,sans-serif}
+    .pdfsadrzaj tr,.pdfsadrzaj img{page-break-inside:avoid}</style><div class="pdfsadrzaj">${telo}</div>`;
+  return await html2pdf().set({
+    margin: 15, image: { type: "jpeg", quality: 0.95 }, html2canvas: { scale: 2, backgroundColor: "#ffffff" },
+    jsPDF: { unit: "mm", format: "a4", orientation: uspravno ? "portrait" : "landscape" },
+    pagebreak: { mode: ["css", "legacy"] },
+  }).from(okvir).outputPdf("blob");
+}
+
+async function procitajTekst(file) {
+  const bafer = await file.arrayBuffer();
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(bafer); }
+  catch { return new TextDecoder("windows-1250").decode(bafer); }   // stari srpski/latinica fajlovi
+}
+
+async function konvertujTekst(file, cilj, o) {
+  const e = ekst(file.name), ime = osnova(file.name);
+  let telo, cistTekst = null;
+  if (e === "docx") {
+    await ucitaj(CDN.mammoth);
+    const ab = await file.arrayBuffer();
+    if (cilj === "txt") cistTekst = (await mammoth.extractRawText({ arrayBuffer: ab })).value;
+    else telo = (await mammoth.convertToHtml({ arrayBuffer: ab })).value;
+  } else {
+    const t = await procitajTekst(file);
+    if (e === "md" || e === "markdown") { await ucitaj(CDN.marked); telo = marked.parse(t); }
+    else if (e === "html" || e === "htm") telo = new DOMParser().parseFromString(t, "text/html").body.innerHTML;
+    else { telo = `<pre>${escapeHtml(t)}</pre>`; if (cilj === "txt") cistTekst = t; }
+  }
+  if (cilj === "txt") {
+    const t = cistTekst ?? htmlUTekst(telo);
+    return [{ ime: ime + ".txt", blob: new Blob(["﻿" + t], { type: "text/plain;charset=utf-8" }) }];
+  }
+  if (cilj === "html") return [{ ime: ime + ".html", blob: new Blob([celaStranica(ime, telo)], { type: "text/html" }) }];
+  return [{ ime: ime + ".pdf", blob: await htmlUPdf(telo) }];
+}
+
+async function konvertujPdf(file, cilj, o, napredak) {
+  await ucitaj(CDN.pdfjs);
+  pdfjsLib.GlobalWorkerOptions.workerSrc = CDN.pdfWorker;
+  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+  const ime = osnova(file.name), izlazi = [];
+  if (cilj === "txt") {
+    let tekst = "";
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const sadrzaj = await (await pdf.getPage(i)).getTextContent();
+      let red = "";
+      for (const it of sadrzaj.items) { red += it.str; if (it.hasEOL) red += "\n"; }
+      tekst += red.trim() + "\n\n";
+      napredak(i / pdf.numPages);
+    }
+    return [{ ime: ime + ".txt", blob: new Blob(["﻿" + tekst], { type: "text/plain;charset=utf-8" }) }];
+  }
+  const razmera = (72 + o.kvalitet / 100 * 228) / 72;    // 72–300 DPI
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const strana = await pdf.getPage(i), vp = strana.getViewport({ scale: razmera });
+    const c = document.createElement("canvas");
+    c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+    await strana.render({ canvasContext: g, viewport: vp }).promise;
+    const blob = await platnoUBlob(c, cilj === "png" ? "image/png" : "image/jpeg", 0.92);
+    const sufiks = pdf.numPages > 1 ? `-strana-${String(i).padStart(String(pdf.numPages).length, "0")}` : "";
+    izlazi.push({ ime: ime + sufiks + "." + cilj, blob });
+    napredak(i / pdf.numPages);
+  }
+  return izlazi;
+}
+
+async function konvertujTabelu(file, cilj) {
+  await ucitaj(CDN.xlsx);
+  const ime = osnova(file.name);
+  const wb = ekst(file.name) === "csv"
+    ? XLSX.read(await procitajTekst(file), { type: "string" })
+    : XLSX.read(await file.arrayBuffer(), { type: "array" });
+  if (cilj === "xlsx" || cilj === "ods") {
+    const out = XLSX.write(wb, { bookType: cilj, type: "array" });
+    return [{ ime: ime + "." + cilj, blob: new Blob([out]) }];
+  }
+  if (cilj === "csv") {
+    const vise = wb.SheetNames.length > 1;
+    return wb.SheetNames.map(s => ({
+      ime: ime + (vise ? "-" + s.replace(/[^\p{L}\p{N} _-]/gu, "") : "") + ".csv",
+      blob: new Blob(["﻿" + XLSX.utils.sheet_to_csv(wb.Sheets[s])], { type: "text/csv;charset=utf-8" }),
+    }));
+  }
+  const telo = wb.SheetNames.map(s => {
+    const tabela = XLSX.utils.sheet_to_html(wb.Sheets[s], { header: "", footer: "" });
+    return (wb.SheetNames.length > 1 ? `<h2>${escapeHtml(s)}</h2>` : "") + tabela;
+  }).join("");
+  if (cilj === "html") return [{ ime: ime + ".html", blob: new Blob([celaStranica(ime, telo)], { type: "text/html" }) }];
+  return [{ ime: ime + ".pdf", blob: await htmlUPdf(telo, false) }];
+}
+
+// ---------------------------------------------------------------------------
+// Interfejs
+// ---------------------------------------------------------------------------
+const $ = (id) => document.getElementById(id);
+let fajlovi = [], rezultati = [];
+
+function dodaj(lista) {
+  const odbijeni = [];
+  for (const f of lista) {
+    if (!vrsta(f)) { odbijeni.push(f.name); continue; }
+    if (!fajlovi.some(x => x.name === f.name && x.size === f.size)) fajlovi.push(f);
+  }
+  if (odbijeni.length) alert("Ovi fajlovi nisu podržani:\n" + odbijeni.join("\n"));
+  osvezi();
+}
+
+function osvezi() {
+  const ul = $("lista");
+  ul.innerHTML = "";
+  fajlovi.forEach((f, i) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<span class="tag">${vrsta(f)}</span><span class="ime"></span><span class="vel">${velicina(f.size)}</span>
+                    <button class="x" title="Ukloni" aria-label="Ukloni">×</button>`;
+    li.querySelector(".ime").textContent = f.name;
+    li.querySelector(".x").onclick = () => { fajlovi.splice(i, 1); osvezi(); };
+    ul.appendChild(li);
+  });
+  $("akcijeListe").classList.toggle("skriveno", fajlovi.length < 2);
+
+  const sel = $("format"), pre = sel.value, ciljevi = zajednickiCiljevi(fajlovi);
+  sel.innerHTML = "";
+  if (!fajlovi.length) { sel.innerHTML = "<option>— dodaj fajlove —</option>"; }
+  else if (!ciljevi.length) { sel.innerHTML = "<option>— nema zajedničkog formata —</option>"; }
+  for (const c of ciljevi) sel.add(new Option(`${c.toUpperCase()} — ${NAZIVI[c] || c}`, c));
+  if (ciljevi.includes(pre)) sel.value = pre;
+  sel.disabled = !ciljevi.length;
+  $("formatNapomena").textContent = fajlovi.length && !ciljevi.length
+    ? "Izabrani fajlovi su različitih vrsta. Konvertuj ih u odvojenim grupama." : "";
+  $("kreni").disabled = !ciljevi.length;
+  osveziSpoji();
+}
+function osveziSpoji() {
+  const prikazi = fajlovi.length > 1 && $("format").value === "pdf" && fajlovi.every(f => vrsta(f) === "slika");
+  $("redSpoji").style.display = prikazi ? "" : "none";
+  if (!prikazi) $("spoji").checked = false;
+}
+
+function postaviNapredak(deo, tekst) {
+  $("traka").style.width = Math.round(Math.max(0, Math.min(1, deo)) * 100) + "%";
+  if (tekst !== undefined) $("status").textContent = tekst;
+}
+
+function dodajRezultat(stavka) {
+  $("karticaRez").classList.remove("skriveno");
+  const li = document.createElement("li");
+  if (stavka.greska) {
+    li.innerHTML = `<span class="greska">✘</span> <span></span>`;
+    li.lastChild.textContent = `${stavka.izvor}: ${stavka.greska}`;
+  } else {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(stavka.blob); a.download = stavka.ime; a.textContent = stavka.ime;
+    li.innerHTML = `<span class="ok">✔</span>`;
+    li.append(a, Object.assign(document.createElement("span"), { className: "vel", textContent: velicina(stavka.blob.size) }));
+    rezultati.push(stavka);
+  }
+  $("rezultati").appendChild(li);
+  $("zip").classList.toggle("skriveno", rezultati.length < 2);
+}
+
+async function kreni() {
+  const cilj = $("format").value;
+  const o = { kvalitet: +$("kvalitet").value, sirina: parseInt($("sirina").value) || null };
+  const zadaci = [...fajlovi];
+  $("kreni").disabled = true;
+  let uspeh = 0;
+  try {
+    if ($("spoji").checked) {
+      postaviNapredak(0, `Spajam ${zadaci.length} slika u PDF…`);
+      try {
+        const blob = await slikeUPdf(zadaci, o.sirina, o.kvalitet, d => postaviNapredak(d));
+        dodajRezultat({ ime: "spojene-slike.pdf", blob }); uspeh = zadaci.length;
+      } catch (e) { dodajRezultat({ izvor: "Spajanje", greska: e.message }); }
+    } else {
+      for (let i = 0; i < zadaci.length; i++) {
+        const f = zadaci[i], v = vrsta(f), oznaka = `(${i + 1}/${zadaci.length}) ${f.name}`;
+        const napredak = (d, t) => postaviNapredak((i + d) / zadaci.length, t ? `${oznaka}: ${t}` : undefined);
+        postaviNapredak(i / zadaci.length, `Konvertujem ${oznaka}…`);
+        try {
+          let izlazi;
+          if (v === "slika") izlazi = await konvertujSliku(f, cilj, o);
+          else if (v === "video" || v === "audio") izlazi = await konvertujMedia(f, cilj, o, napredak);
+          else if (v === "pdf") izlazi = await konvertujPdf(f, cilj, o, napredak);
+          else if (v === "tabela") izlazi = await konvertujTabelu(f, cilj);
+          else izlazi = await konvertujTekst(f, cilj, o);
+          izlazi.forEach(dodajRezultat); uspeh++;
+        } catch (e) {
+          console.error(e);
+          dodajRezultat({ izvor: f.name, greska: e.message || String(e) });
+        }
+      }
+    }
+  } finally {
+    postaviNapredak(1, `Gotovo: ${uspeh}/${zadaci.length} uspešno.`);
+    $("kreni").disabled = false;
+  }
+}
+
+async function preuzmiZip() {
+  const dugme = $("zip"); dugme.disabled = true; dugme.textContent = "Pakujem…";
+  try {
+    await ucitaj(CDN.jszip);
+    const zip = new JSZip(), iskorisceno = new Set();
+    for (const r of rezultati) {
+      let ime = r.ime, n = 1;
+      while (iskorisceno.has(ime)) ime = `${osnova(r.ime)} (${n++}).${ekst(r.ime)}`;
+      iskorisceno.add(ime); zip.file(ime, r.blob);
+    }
+    const blob = await zip.generateAsync({ type: "blob" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = "konvertovano.zip"; a.click();
+  } catch (e) { alert(e.message); }
+  finally { dugme.disabled = false; dugme.textContent = "Preuzmi sve (ZIP)"; }
+}
+
+// događaji
+const zona = $("zona");
+zona.onclick = () => $("ulaz").click();
+zona.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("ulaz").click(); } };
+$("ulaz").onchange = (e) => { dodaj(e.target.files); e.target.value = ""; };
+["dragenter", "dragover"].forEach(t => zona.addEventListener(t, e => { e.preventDefault(); zona.classList.add("preko"); }));
+["dragleave", "drop"].forEach(t => zona.addEventListener(t, e => { e.preventDefault(); zona.classList.remove("preko"); }));
+zona.addEventListener("drop", e => dodaj(e.dataTransfer.files));
+document.addEventListener("dragover", e => e.preventDefault());
+document.addEventListener("drop", e => e.preventDefault());
+$("ocisti").onclick = () => { fajlovi = []; osvezi(); };
+$("format").onchange = osveziSpoji;
+$("kvalitet").oninput = (e) => $("kvalitetBr").textContent = e.target.value;
+$("kreni").onclick = kreni;
+$("zip").onclick = preuzmiZip;
+$("naVrh").onclick = (e) => { e.preventDefault(); scrollTo({ top: 0, behavior: "smooth" }); };
+osvezi();
+</script>
+</body>
+</html>

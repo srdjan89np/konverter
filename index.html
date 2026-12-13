@@ -37,7 +37,7 @@
   .x { border: 0; background: none; color: var(--siva); font-size: 1.2rem; cursor: pointer; padding: 0 4px; }
   .red { display: grid; grid-template-columns: 140px 1fr; gap: 10px; align-items: center; margin: 10px 0; }
   @media (max-width: 480px) { .red { grid-template-columns: 1fr; gap: 4px; } }
-  label.lbl { font-weight: 600; font-size: .92rem; }
+  .lbl { font-weight: 600; font-size: .92rem; }
   select, input[type=number] { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--linija);
          background: var(--kartica); color: var(--tekst); width: 100%; max-width: 220px; }
   input[type=range] { width: 100%; max-width: 320px; accent-color: var(--akcent); }
@@ -62,6 +62,18 @@
   table.formati td:first-child { font-weight: 600; white-space: nowrap; padding-right: 12px; }
   footer { text-align: center; color: var(--siva); font-size: .85rem; margin-top: 24px; }
   .skriveno { display: none !important; }
+  .rezim { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--bg);
+           border: 1px solid var(--linija); border-radius: 10px; margin-bottom: 12px; }
+  .rezim button { font: inherit; font-weight: 600; padding: 9px; border: 0; border-radius: 7px; cursor: pointer;
+           background: transparent; color: var(--siva); }
+  .rezim button.aktivan { background: var(--kartica); color: var(--tekst); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .jacine { display: flex; gap: 6px; flex-wrap: wrap; }
+  .jacine label { flex: 1; min-width: 90px; border: 1px solid var(--linija); border-radius: 8px; padding: 8px 10px;
+           cursor: pointer; text-align: center; font-weight: 600; }
+  .jacine label small { display: block; font-weight: 400; color: var(--siva); font-size: .78rem; }
+  .jacine input { display: none; }
+  .jacine label:has(input:checked) { border-color: var(--akcent); background: color-mix(in srgb, var(--akcent) 10%, transparent); }
+  .usteda { color: var(--ok); font-size: .85rem; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -80,6 +92,34 @@
   </section>
 
   <section class="kartica" id="podesavanja">
+    <div class="rezim" role="tablist">
+      <button id="tabKonv" class="aktivan" role="tab">Konvertuj</button>
+      <button id="tabKomp" role="tab">Kompresuj</button>
+    </div>
+
+    <div id="panelKomp" class="skriveno">
+      <div class="red">
+        <span class="lbl">Jačina</span>
+        <div class="jacine">
+          <label><input type="radio" name="jacina" value="slabo">Slabo<small>najbolji kvalitet</small></label>
+          <label><input type="radio" name="jacina" value="srednje" checked>Srednje<small>preporučeno</small></label>
+          <label><input type="radio" name="jacina" value="jako">Jako<small>najmanji fajl</small></label>
+        </div>
+      </div>
+      <div class="red">
+        <label class="lbl" for="ciljMb">Ciljna veličina</label>
+        <div><input type="number" id="ciljMb" min="0.02" step="0.1" placeholder="npr. 2" style="max-width:120px"> MB
+          <div class="napomena">Opciono, važi za slike, video i zvuk. Ako upišeš veličinu, jačina se zanemaruje.</div></div>
+      </div>
+      <p class="napomena" style="margin:4px 0 12px">
+        Slike: JPG ostaje JPG, a ostale slike postaju WebP. Video postaje MP4, a zvuk MP3.
+        PDF se pretvara u slike stranica, pa tekst u njemu više ne može da se označi i kopira.
+        U Word, Excel i PowerPoint fajlovima smanjuju se ugrađene slike.
+        Ostali fajlovi se pakuju u ZIP. Ako rezultat ne bi bio manji od originala, zadržava se original.
+      </p>
+    </div>
+
+    <div id="panelKonv">
     <div class="red">
       <label class="lbl" for="format">Pretvori u</label>
       <div><select id="format" disabled><option>— dodaj fajlove —</option></select>
@@ -97,6 +137,7 @@
       <label class="lbl" for="sirina">Maks. širina (px)</label>
       <div><input type="number" id="sirina" min="16" step="1" placeholder="originalna">
         <div class="napomena">Za slike, video i GIF. Ako ostaviš prazno, zadržava se originalna veličina.</div></div>
+    </div>
     </div>
     <button class="glavno" id="kreni" disabled>Konvertuj</button>
     <div class="traka"><div id="traka"></div></div>
@@ -122,6 +163,7 @@
         <tr><td>Word</td><td>docx → pdf, html, txt</td></tr>
         <tr><td>Tekst</td><td>txt, md, html → pdf, html, txt</td></tr>
         <tr><td>Tabele</td><td>xlsx, xls, ods, csv → xlsx, ods, csv, html, pdf</td></tr>
+        <tr><td>Kompresija</td><td>slike, GIF, video, zvuk, PDF, docx, xlsx, pptx, odt, ods, odp. Svi ostali fajlovi se pakuju u ZIP.</td></tr>
       </table>
       <p class="napomena">Kod prve konverzije videa ili zvuka preuzima se FFmpeg (oko 30 MB). Posle toga ga pregledač čuva. Konverzija videa je sporija nego u desktop programu, pa su najbolji fajlovi do nekoliko stotina MB.</p>
     </details>
@@ -176,6 +218,7 @@ const VRSTE = {
   word:   { ext: ["docx"], ciljevi: ["pdf","html","txt"] },
   tekst:  { ext: ["txt","md","markdown","html","htm"], ciljevi: ["pdf","html","txt"] },
   tabela: { ext: ["xlsx","xls","ods","csv"], ciljevi: ["xlsx","ods","csv","html","pdf"] },
+  office: { ext: ["pptx","odt","odp"], ciljevi: [] },   // samo kompresija
 };
 const NAZIVI = { jpg:"JPG slika", png:"PNG slika", webp:"WebP slika", bmp:"BMP slika", ico:"ICO ikonica",
   pdf:"PDF dokument", mp4:"MP4 video", webm:"WebM video", mkv:"MKV video", mov:"MOV video", avi:"AVI video",
@@ -195,7 +238,7 @@ function vrsta(f) {
 function zajednickiCiljevi(fajlovi) {
   let skup = null;
   for (const f of fajlovi) {
-    const c = new Set(VRSTE[vrsta(f)].ciljevi);
+    const c = new Set((VRSTE[vrsta(f)] || { ciljevi: [] }).ciljevi);
     skup = skup ? new Set([...skup].filter(x => c.has(x))) : c;
   }
   return skup ? [...skup] : [];
@@ -382,18 +425,23 @@ function ffArgumenti(cilj, o) {
           "-c:a", "aac", "-b:a", "192k", ...(cilj === "mkv" ? [] : ["-movflags", "+faststart"])];
 }
 
-async function konvertujMedia(file, cilj, o, napredak) {
+async function ffmpegPokreni(file, izlExt, args, napredak) {
   napredak(0, "Učitavam FFmpeg (samo prvi put, oko 30 MB)…");
   await ffmpegSpreman();
-  napredak(0, "Konvertujem…");
-  const ulazIme = "ulaz." + (ekst(file.name) || "bin"), izlazIme = "izlaz." + cilj;
+  napredak(0, "Obrađujem…");
+  const ulazIme = "ulaz." + (ekst(file.name) || "bin"), izlazIme = "izlaz." + izlExt;
   ffNapredak = (d) => { if (d && d.progress >= 0 && d.progress <= 1) napredak(d.progress); };
   try {
     const bafer = await file.arrayBuffer();
     const out = await ffPoruka("pokreni",
-      { ulazIme, izlazIme, ulaz: bafer, args: ["-i", ulazIme, ...ffArgumenti(cilj, o), izlazIme] }, [bafer]);
-    return [{ ime: osnova(file.name) + "." + cilj, blob: new Blob([out]) }];
+      { ulazIme, izlazIme, ulaz: bafer, args: ["-i", ulazIme, ...args, izlazIme] }, [bafer]);
+    return new Blob([out]);
   } finally { ffNapredak = null; }
+}
+
+async function konvertujMedia(file, cilj, o, napredak) {
+  const blob = await ffmpegPokreni(file, cilj, ffArgumenti(cilj, o), napredak);
+  return [{ ime: osnova(file.name) + "." + cilj, blob }];
 }
 
 // ---------------------------------------------------------------------------
@@ -513,15 +561,186 @@ async function konvertujTabelu(file, cilj) {
 }
 
 // ---------------------------------------------------------------------------
+// KOMPRESIJA
+// ---------------------------------------------------------------------------
+const JACINA = {
+  //        kvalitet slike, maks. strana slike, CRF videa, maks. strana videa, audio u videu, MP3, PDF DPI, PDF JPEG, GIF širina
+  slabo:   { q: 0.82, dim: 3840, crf: 25, vs: null, ak: 160, mp3: 192, dpi: 150, pq: 0.80, gif: 640 },
+  srednje: { q: 0.70, dim: 2560, crf: 29, vs: 1280, ak: 128, mp3: 128, dpi: 120, pq: 0.65, gif: 480 },
+  jako:    { q: 0.55, dim: 1600, crf: 33, vs: 854,  ak: 96,  mp3: 80,  dpi: 96,  pq: 0.50, gif: 320 },
+};
+const OFFICE = ["docx", "xlsx", "pptx", "odt", "ods", "odp"];
+const WEBP_RADI = (() => { try { return document.createElement("canvas").toDataURL("image/webp").startsWith("data:image/webp"); } catch { return false; } })();
+
+function naPlatnoDim(img, w, h, belaPozadina) {
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, w); c.height = Math.max(1, h);
+  const g = c.getContext("2d");
+  if (belaPozadina) { g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); }
+  g.imageSmoothingQuality = "high";
+  g.drawImage(img, 0, 0, c.width, c.height);
+  return c;
+}
+
+function trajanje(file) {
+  return new Promise((ok) => {
+    const el = document.createElement(vrsta(file) === "audio" ? "audio" : "video");
+    const url = URL.createObjectURL(file);
+    const kraj = (v) => { URL.revokeObjectURL(url); ok(v); };
+    el.preload = "metadata";
+    el.onloadedmetadata = () => kraj(isFinite(el.duration) && el.duration > 0 ? el.duration : null);
+    el.onerror = () => kraj(null);
+    setTimeout(() => kraj(null), 8000);
+    el.src = url;
+  });
+}
+
+async function kompresujSliku(file, j, ciljB) {
+  const e = ekst(file.name);
+  const izlExt = (e === "jpg" || e === "jpeg" || !WEBP_RADI) ? "jpg" : "webp";
+  const mime = izlExt === "jpg" ? "image/jpeg" : "image/webp";
+  const img = await ucitajSliku(file);
+  const W = img.naturalWidth, H = img.naturalHeight;
+  const napravi = (s, q) => platnoUBlob(naPlatnoDim(img, Math.round(W * s), Math.round(H * s), izlExt === "jpg"), mime, q);
+
+  let blob;
+  if (!ciljB) {
+    blob = await napravi(Math.min(1, j.dim / Math.max(W, H)), j.q);
+  } else {
+    let skala = 1;
+    for (let pokusaj = 0; pokusaj < 8 && !blob; pokusaj++) {
+      let lo = 0.3, hi = 0.92, najbolji = null;
+      for (let k = 0; k < 6; k++) {               // binarna pretraga kvaliteta
+        const q = (lo + hi) / 2, b = await napravi(skala, q);
+        if (b.size <= ciljB) { najbolji = b; lo = q; } else hi = q;
+      }
+      if (najbolji) { blob = najbolji; break; }
+      const minimalan = await napravi(skala, 0.3);
+      if (minimalan.size <= ciljB) { blob = minimalan; break; }
+      skala *= Math.max(0.4, Math.sqrt(ciljB / minimalan.size) * 0.95);   // smanji dimenzije pa probaj opet
+      if (pokusaj === 7) blob = minimalan;
+    }
+  }
+  return { ime: osnova(file.name) + "-mini." + izlExt, blob };
+}
+
+async function kompresujVideo(file, j, ciljB, napredak) {
+  const dur = ciljB ? await trajanje(file) : null;
+  if (ciljB && !dur) napredak(0, "Ne mogu da pročitam trajanje videa, pa koristim izabranu jačinu.");
+  let strana = j.vs, kod;
+  if (ciljB && dur) {
+    const ukupno = ciljB * 8 / 1000 / dur * 0.93;                    // kbps, uz rezervu za kontejner
+    const ak = Math.max(32, Math.min(128, Math.round(ukupno * 0.12)));
+    const vk = Math.max(40, Math.round(ukupno - ak));
+    strana = vk < 400 ? 640 : vk < 1000 ? 854 : vk < 2500 ? 1280 : 1920;
+    kod = ["-c:v", "libx264", "-preset", "veryfast", "-b:v", vk + "k", "-maxrate", Math.round(vk * 1.3) + "k",
+           "-bufsize", vk * 2 + "k", "-c:a", "aac", "-b:a", ak + "k"];
+  } else {
+    kod = ["-c:v", "libx264", "-preset", "veryfast", "-crf", String(j.crf), "-c:a", "aac", "-b:a", j.ak + "k"];
+  }
+  // ograniči dužu stranicu (radi i za uspravne snimke sa telefona)
+  const vf = strana ? ["-vf", `scale='if(gt(iw,ih),min(${strana},iw),-2)':'if(gt(iw,ih),-2,min(${strana},ih))'`] : [];
+  const blob = await ffmpegPokreni(file, "mp4", [...vf, ...kod, "-pix_fmt", "yuv420p", "-movflags", "+faststart"], napredak);
+  return { ime: osnova(file.name) + "-mini.mp4", blob };
+}
+
+async function kompresujZvuk(file, j, ciljB, napredak) {
+  let k = j.mp3;
+  if (ciljB) {
+    const dur = await trajanje(file);
+    if (dur) k = Math.max(32, Math.min(320, Math.floor(ciljB * 8 / 1000 / dur * 0.97)));
+  }
+  const blob = await ffmpegPokreni(file, "mp3", ["-vn", "-c:a", "libmp3lame", "-b:a", k + "k"], napredak);
+  return { ime: osnova(file.name) + "-mini.mp3", blob };
+}
+
+async function kompresujGif(file, j, napredak) {
+  const filt = `fps=10,scale='min(${j.gif},iw)':-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer`;
+  const blob = await ffmpegPokreni(file, "gif", ["-filter_complex", filt, "-loop", "0"], napredak);
+  return { ime: osnova(file.name) + "-mini.gif", blob };
+}
+
+async function kompresujPdf(file, j, napredak) {
+  await Promise.all([ucitaj(CDN.pdfjs), ucitaj(CDN.jspdf)]);
+  pdfjsLib.GlobalWorkerOptions.workerSrc = CDN.pdfWorker;
+  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+  let doc = null;
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const strana = await pdf.getPage(i);
+    const v1 = strana.getViewport({ scale: 1 }), vp = strana.getViewport({ scale: j.dpi / 72 });
+    const c = document.createElement("canvas");
+    c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+    await strana.render({ canvasContext: g, viewport: vp }).promise;
+    const w = v1.width, h = v1.height, orij = w > h ? "l" : "p";
+    if (!doc) doc = new jspdf.jsPDF({ unit: "pt", format: [w, h], orientation: orij, compress: true });
+    else doc.addPage([w, h], orij);
+    doc.addImage(c.toDataURL("image/jpeg", j.pq), "JPEG", 0, 0, w, h, undefined, "FAST");
+    c.width = c.height = 0;   // oslobodi memoriju
+    napredak(i / pdf.numPages);
+  }
+  return { ime: osnova(file.name) + "-mini.pdf", blob: doc.output("blob") };
+}
+
+async function kompresujOffice(file, j, napredak) {
+  await ucitaj(CDN.jszip);
+  const zip = await JSZip.loadAsync(file);
+  const slike = Object.values(zip.files).filter(f =>
+    !f.dir && /(^|\/)(media|Pictures)\//.test(f.name) && /\.(jpe?g|png)$/i.test(f.name));
+  for (let k = 0; k < slike.length; k++) {
+    const f = slike[k], orig = await f.async("blob"), jpg = /\.jpe?g$/i.test(f.name);
+    try {
+      const img = await ucitajSliku(new File([orig], f.name.split("/").pop(), { type: jpg ? "image/jpeg" : "image/png" }));
+      const W = img.naturalWidth, H = img.naturalHeight, s = Math.min(1, j.dim / Math.max(W, H));
+      if (jpg || s < 1) {
+        const nov = await platnoUBlob(naPlatnoDim(img, Math.round(W * s), Math.round(H * s), jpg),
+                                      jpg ? "image/jpeg" : "image/png", j.q);
+        if (nov.size < orig.size) zip.file(f.name, nov);
+      }
+    } catch (_) { /* sliku koju pregledač ne zna da otvori ostavljamo kakva jeste */ }
+    napredak((k + 1) / (slike.length + 1));
+  }
+  if (zip.files["mimetype"]) {   // ODF zahteva nekompresovan "mimetype"
+    zip.file("mimetype", await zip.file("mimetype").async("string"), { compression: "STORE" });
+  }
+  const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 9 } });
+  return { ime: osnova(file.name) + "-mini." + ekst(file.name), blob };
+}
+
+async function spakujZip(file) {
+  await ucitaj(CDN.jszip);
+  const z = new JSZip(); z.file(file.name, file);
+  return { ime: file.name + ".zip", blob: await z.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 9 } }) };
+}
+
+async function kompresuj(file, jacina, ciljB, napredak) {
+  const j = JACINA[jacina], e = ekst(file.name), v = vrsta(file);
+  let r;
+  if (e === "gif") r = await kompresujGif(file, j, napredak);
+  else if (v === "slika") r = await kompresujSliku(file, j, ciljB);
+  else if (v === "video") r = await kompresujVideo(file, j, ciljB, napredak);
+  else if (v === "audio") r = await kompresujZvuk(file, j, ciljB, napredak);
+  else if (v === "pdf") r = await kompresujPdf(file, j, napredak);
+  else if (OFFICE.includes(e)) r = await kompresujOffice(file, j, napredak);
+  else r = await spakujZip(file);
+  if (r.blob.size >= file.size) {
+    return { ime: file.name, blob: file, original: file.size, napomena: "već je dobro kompresovan, pa je zadržan original" };
+  }
+  if (ciljB && r.blob.size > ciljB * 1.05) r.napomena = "ciljna veličina nije dostignuta, ovo je najmanje što se moglo";
+  r.original = file.size;
+  return r;
+}
+
+// ---------------------------------------------------------------------------
 // Interfejs
 // ---------------------------------------------------------------------------
 const $ = (id) => document.getElementById(id);
-let fajlovi = [], rezultati = [];
+let fajlovi = [], rezultati = [], rezim = "konv";
 
 function dodaj(lista) {
   const odbijeni = [];
   for (const f of lista) {
-    if (!vrsta(f)) { odbijeni.push(f.name); continue; }
+    if (!vrsta(f) && rezim !== "komp") { odbijeni.push(f.name); continue; }
     if (!fajlovi.some(x => x.name === f.name && x.size === f.size)) fajlovi.push(f);
   }
   if (odbijeni.length) alert("Ovi fajlovi nisu podržani:\n" + odbijeni.join("\n"));
@@ -533,7 +752,7 @@ function osvezi() {
   ul.innerHTML = "";
   fajlovi.forEach((f, i) => {
     const li = document.createElement("li");
-    li.innerHTML = `<span class="tag">${vrsta(f)}</span><span class="ime"></span><span class="vel">${velicina(f.size)}</span>
+    li.innerHTML = `<span class="tag">${vrsta(f) || "fajl"}</span><span class="ime"></span><span class="vel">${velicina(f.size)}</span>
                     <button class="x" title="Ukloni" aria-label="Ukloni">×</button>`;
     li.querySelector(".ime").textContent = f.name;
     li.querySelector(".x").onclick = () => { fajlovi.splice(i, 1); osvezi(); };
@@ -550,11 +769,11 @@ function osvezi() {
   sel.disabled = !ciljevi.length;
   $("formatNapomena").textContent = fajlovi.length && !ciljevi.length
     ? "Izabrani fajlovi su različitih vrsta. Konvertuj ih u odvojenim grupama." : "";
-  $("kreni").disabled = !ciljevi.length;
+  $("kreni").disabled = rezim === "komp" ? !fajlovi.length : !ciljevi.length;
   osveziSpoji();
 }
 function osveziSpoji() {
-  const prikazi = fajlovi.length > 1 && $("format").value === "pdf" && fajlovi.every(f => vrsta(f) === "slika");
+  const prikazi = rezim === "konv" && fajlovi.length > 1 && $("format").value === "pdf" && fajlovi.every(f => vrsta(f) === "slika");
   $("redSpoji").style.display = prikazi ? "" : "none";
   if (!prikazi) $("spoji").checked = false;
 }
@@ -575,6 +794,12 @@ function dodajRezultat(stavka) {
     a.href = URL.createObjectURL(stavka.blob); a.download = stavka.ime; a.textContent = stavka.ime;
     li.innerHTML = `<span class="ok">✔</span>`;
     li.append(a, Object.assign(document.createElement("span"), { className: "vel", textContent: velicina(stavka.blob.size) }));
+    if (stavka.original) {
+      const pct = Math.round((1 - stavka.blob.size / stavka.original) * 100);
+      li.append(Object.assign(document.createElement("span"), { className: pct > 0 ? "usteda" : "vel",
+        textContent: pct > 0 ? `bilo ${velicina(stavka.original)}, −${pct}%` : "" }));
+    }
+    if (stavka.napomena) li.append(Object.assign(document.createElement("span"), { className: "napomena", textContent: "(" + stavka.napomena + ")" }));
     rezultati.push(stavka);
   }
   $("rezultati").appendChild(li);
@@ -588,7 +813,18 @@ async function kreni() {
   $("kreni").disabled = true;
   let uspeh = 0;
   try {
-    if ($("spoji").checked) {
+    if (rezim === "komp") {
+      const jacina = document.querySelector("input[name=jacina]:checked").value;
+      const mb = parseFloat(String($("ciljMb").value).replace(",", "."));
+      const ciljB = mb > 0 ? mb * 1024 * 1024 : null;
+      for (let i = 0; i < zadaci.length; i++) {
+        const f = zadaci[i], oznaka = `(${i + 1}/${zadaci.length}) ${f.name}`;
+        const napredak = (d, t) => postaviNapredak((i + d) / zadaci.length, t ? `${oznaka}: ${t}` : undefined);
+        postaviNapredak(i / zadaci.length, `Kompresujem ${oznaka}…`);
+        try { dodajRezultat(await kompresuj(f, jacina, ciljB, napredak)); uspeh++; }
+        catch (e) { console.error(e); dodajRezultat({ izvor: f.name, greska: e.message || String(e) }); }
+      }
+    } else if ($("spoji").checked) {
       postaviNapredak(0, `Spajam ${zadaci.length} slika u PDF…`);
       try {
         const blob = await slikeUPdf(zadaci, o.sirina, o.kvalitet, d => postaviNapredak(d));
@@ -648,6 +884,19 @@ document.addEventListener("dragover", e => e.preventDefault());
 document.addEventListener("drop", e => e.preventDefault());
 $("ocisti").onclick = () => { fajlovi = []; osvezi(); };
 $("format").onchange = osveziSpoji;
+function postaviRezim(r) {
+  rezim = r;
+  $("tabKonv").classList.toggle("aktivan", r === "konv");
+  $("tabKomp").classList.toggle("aktivan", r === "komp");
+  $("panelKonv").classList.toggle("skriveno", r !== "konv");
+  $("panelKomp").classList.toggle("skriveno", r !== "komp");
+  $("kreni").textContent = r === "komp" ? "Kompresuj" : "Konvertuj";
+  if (r === "konv") fajlovi = fajlovi.filter(f => vrsta(f));   // nepodržani fajlovi važe samo za kompresiju
+  osvezi();
+}
+$("tabKonv").onclick = () => postaviRezim("konv");
+$("tabKomp").onclick = () => postaviRezim("komp");
+if (location.hash === "#kompresuj") postaviRezim("komp");
 $("kvalitet").oninput = (e) => $("kvalitetBr").textContent = e.target.value;
 $("kreni").onclick = kreni;
 $("zip").onclick = preuzmiZip;

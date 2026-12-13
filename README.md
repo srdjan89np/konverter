@@ -17,6 +17,21 @@ Fajlovi se ne šalju ni na jedan server — sve se obrađuje na uređaju korisni
 | txt, md, html | pdf, html, txt |
 | Tabele: xlsx, xls, ods, csv | xlsx, ods, csv, html, pdf |
 
+## Kompresija
+
+Režim **Kompresuj** smanjuje fajlove. Biraš jačinu (slabo, srednje ili jako) ili upišeš ciljnu veličinu u MB.
+
+- Slike: JPG ostaje JPG, a ostale slike postaju WebP. Po potrebi se smanjuju i dimenzije.
+- GIF animacije: manje dimenzije, manje boja i manje sličica u sekundi.
+- Video postaje MP4 (H.264), a uz ciljnu veličinu se sam računa bitrate.
+- Zvuk postaje MP3.
+- PDF se pretvara u slike stranica, pa tekst više ne može da se označi.
+- Word, Excel i PowerPoint (docx, xlsx, pptx, odt, ods, odp): smanjuju se ugrađene slike.
+- Ostali fajlovi se pakuju u ZIP.
+
+Ako rezultat nije manji od originala, zadržava se original.
+Direktan link na ovaj režim: https://srdjan89np.github.io/konverter/#kompresuj
+
 ## Postavljanje na GitHub Pages
 
 1. Na https://github.com/new napravi **javni** repozitorijum pod imenom `konverter`.

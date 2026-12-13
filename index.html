@@ -735,7 +735,7 @@ async function kompresuj(file, jacina, ciljB, napredak) {
 // Interfejs
 // ---------------------------------------------------------------------------
 const $ = (id) => document.getElementById(id);
-let fajlovi = [], rezultati = [], rezim = "konv";
+let fajlovi = [], rezultati = [], rezim = "konv", radi = false;
 
 function dodaj(lista) {
   const odbijeni = [];
@@ -748,6 +748,10 @@ function dodaj(lista) {
 }
 
 function osvezi() {
+  if (!radi) {   // ne diraj status dok konverzija traje
+    $("status").textContent = "";
+    $("traka").style.width = "0";
+  }
   const ul = $("lista");
   ul.innerHTML = "";
   fajlovi.forEach((f, i) => {
@@ -811,6 +815,7 @@ async function kreni() {
   const o = { kvalitet: +$("kvalitet").value, sirina: parseInt($("sirina").value) || null };
   const zadaci = [...fajlovi];
   $("kreni").disabled = true;
+  radi = true;
   let uspeh = 0;
   try {
     if (rezim === "komp") {
@@ -852,6 +857,7 @@ async function kreni() {
   } finally {
     postaviNapredak(1, `Gotovo: ${uspeh}/${zadaci.length} uspešno.`);
     $("kreni").disabled = false;
+    radi = false;
   }
 }
 

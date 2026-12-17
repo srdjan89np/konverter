@@ -188,6 +188,7 @@ const CDN = {
   xlsx:      "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js",
   jszip:     "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js",
   heic2any:  "https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js",
+  dompurify: "https://cdn.jsdelivr.net/npm/dompurify@3.5.1/dist/purify.min.js",
   ffCore:    "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.js",
   ffWasm:    "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.wasm",
 };
@@ -462,8 +463,15 @@ function htmlUTekst(html) {
   return (d.body.textContent || "").replace(/\n{3,}/g, "\n\n").trim() + "\n";
 }
 
+// Uklanja skripte i atribute kao onerror iz HTML-a koji dolazi iz fajla korisnika.
+async function ocisti(html) {
+  await ucitaj(CDN.dompurify);
+  return DOMPurify.sanitize(html);
+}
+
 async function htmlUPdf(telo, uspravno = true) {
   await ucitaj(CDN.html2pdf);
+  telo = await ocisti(telo);
   const okvir = document.createElement("div");
   okvir.innerHTML = `<style>.pdfsadrzaj{font-family:Georgia,"Times New Roman",serif;font-size:11pt;line-height:1.5;color:#111;background:#fff;width:${uspravno ? 180 : 267}mm}
     .pdfsadrzaj img{max-width:100%}.pdfsadrzaj table{border-collapse:collapse}.pdfsadrzaj td,.pdfsadrzaj th{border:1px solid #999;padding:3px 5px;font-size:9pt}
@@ -500,14 +508,14 @@ async function konvertujTekst(file, cilj, o) {
     const t = cistTekst ?? htmlUTekst(telo);
     return [{ ime: ime + ".txt", blob: new Blob(["﻿" + t], { type: "text/plain;charset=utf-8" }) }];
   }
-  if (cilj === "html") return [{ ime: ime + ".html", blob: new Blob([celaStranica(ime, telo)], { type: "text/html" }) }];
+  if (cilj === "html") return [{ ime: ime + ".html", blob: new Blob([celaStranica(ime, await ocisti(telo))], { type: "text/html" }) }];
   return [{ ime: ime + ".pdf", blob: await htmlUPdf(telo) }];
 }
 
 async function konvertujPdf(file, cilj, o, napredak) {
   await ucitaj(CDN.pdfjs);
   pdfjsLib.GlobalWorkerOptions.workerSrc = CDN.pdfWorker;
-  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
   const ime = osnova(file.name), izlazi = [];
   if (cilj === "txt") {
     let tekst = "";
@@ -663,7 +671,7 @@ async function kompresujGif(file, j, napredak) {
 async function kompresujPdf(file, j, napredak) {
   await Promise.all([ucitaj(CDN.pdfjs), ucitaj(CDN.jspdf)]);
   pdfjsLib.GlobalWorkerOptions.workerSrc = CDN.pdfWorker;
-  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
   let doc = null;
   for (let i = 1; i <= pdf.numPages; i++) {
     const strana = await pdf.getPage(i);

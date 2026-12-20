@@ -408,7 +408,8 @@ function ffArgumenti(cilj, o) {
   const audio = {
     mp3:  ["-c:a", "libmp3lame", "-b:a", kbps + "k"],
     ogg:  ["-c:a", "libvorbis", "-q:a", String(Math.round(q / 10))],
-    opus: ["-c:a", "libopus", "-b:a", Math.min(kbps, 256) + "k"],
+    // libopus u ovoj WebAssembly verziji pada za stereo zvuk, pa koristimo FFmpeg-ov ugrađeni Opus enkoder
+    opus: ["-c:a", "opus", "-strict", "-2", "-ar", "48000", "-b:a", Math.min(kbps, 256) + "k"],
     m4a:  ["-c:a", "aac", "-b:a", kbps + "k"],
     flac: ["-c:a", "flac"],
     wav:  ["-c:a", "pcm_s16le"],
@@ -437,6 +438,16 @@ async function ffmpegPokreni(file, izlExt, args, napredak) {
     const out = await ffPoruka("pokreni",
       { ulazIme, izlazIme, ulaz: bafer, args: ["-i", ulazIme, ...args, izlazIme] }, [bafer]);
     return new Blob([out]);
+  } catch (err) {
+    // Kad FFmpeg padne (npr. "memory access out of bounds"), WebAssembly ostaje neupotrebljiv.
+    // Gasimo worker, pa sledeći fajl dobija svež FFmpeg umesto iste greške.
+    const ocekivana = String(err.message).startsWith("FFmpeg nije uspeo");
+    if (!ocekivana) {
+      try { ffWorker.terminate(); } catch (_) {}
+      ffCekaju.clear(); ffSpreman = null;
+      throw new Error("FFmpeg je pao pri obradi ovog fajla (možda je prevelik ili oštećen). Ostali fajlovi se i dalje obrađuju.");
+    }
+    throw err;
   } finally { ffNapredak = null; }
 }
 
@@ -803,7 +814,7 @@ function dodajRezultat(stavka) {
     li.lastChild.textContent = `${stavka.izvor}: ${stavka.greska}`;
   } else {
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(stavka.blob); a.download = stavka.ime; a.textContent = stavka.ime;
+    stavka.url = a.href = URL.createObjectURL(stavka.blob); a.download = stavka.ime; a.textContent = stavka.ime;
     li.innerHTML = `<span class="ok">✔</span>`;
     li.append(a, Object.assign(document.createElement("span"), { className: "vel", textContent: velicina(stavka.blob.size) }));
     if (stavka.original) {
@@ -824,6 +835,8 @@ async function kreni() {
   const zadaci = [...fajlovi];
   $("kreni").disabled = true;
   radi = true;
+  rezultati.forEach(r => r.url && URL.revokeObjectURL(r.url));
+  rezultati = []; $("rezultati").innerHTML = ""; $("zip").classList.add("skriveno");
   let uspeh = 0;
   try {
     if (rezim === "komp") {
@@ -864,6 +877,7 @@ async function kreni() {
     }
   } finally {
     postaviNapredak(1, `Gotovo: ${uspeh}/${zadaci.length} uspešno.`);
+    if (innerWidth < 768) $("karticaRez").scrollIntoView({ behavior: "smooth", block: "start" });
     $("kreni").disabled = false;
     radi = false;
   }
